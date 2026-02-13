@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- 关键修复：允许跨域播放网易云音乐外链 -->
+    <meta name="referrer" content="no-referrer">
+    <title>Momo'S 日推电子签</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;300;400;600&family=Noto+Serif+SC:wght@200;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-blue: #0ea5e9;
+            --oled-black: #000000;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            background-color: #050505;
+            font-family: 'Inter', -apple-system, sans-serif;
+            color: #fff;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-image: radial-gradient(circle at 50% 50%, #111 0%, #000 100%);
+        }
+
+        .dap-chassis {
+            width: 360px;
+            max-width: 92vw;
+            height: 750px;
+            max-height: 95vh;
+            background: linear-gradient(135deg, #1c1c1e 0%, #050505 50%, #0a0a0c 100%);
+            border-radius: 48px;
+            padding: 12px;
+            position: relative;
+            box-shadow: 0 40px 100px -20px rgba(0,0,0,1), 0 0 0 1px rgba(255,255,255,0.05) inset;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+
+        .dap-screen-container {
+            flex: 1;
+            background: var(--oled-black);
+            border-radius: 36px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: inset 0 0 40px rgba(0,0,0,1);
+            border: 1px solid rgba(255,255,255,0.02);
+        }
+
+        .control-panel {
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .scroll-wheel {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #2c2c2e, #0a0a0c);
+            box-shadow: 6px 6px 15px rgba(0,0,0,0.8), inset 0 0 10px rgba(0,0,0,0.5);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .scroll-wheel:active {
+            transform: scale(0.95);
+        }
+
+        .inner-button {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #121214;
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .progress-bar-wrap {
+            width: 100%;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            touch-action: none;
+        }
+
+        .progress-bg {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-blue);
+            box-shadow: 0 0 10px var(--accent-blue);
+            border-radius: 2px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            pointer-events: none;
+        }
+
+        .progress-knob {
+            width: 12px;
+            height: 12px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .font-serif-cn { font-family: 'Noto Serif SC', serif; }
+
+        @keyframes marquee {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-150%); }
+        }
+        .animate-marquee {
+            display: inline-block;
+            animation: marquee 20s linear infinite;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes visualize { 0%, 100% { height: 20%; } 50% { height: 70%; } }
+        
+        @keyframes sync-line {
+            0% { transform: translateY(-100%); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(100%); opacity: 0; }
+        }
+
+        @keyframes orbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+    <div id="app-root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        const REAL_SONG_LIBRARY = [
+            { name: "那么骄傲", artist: "Bell玲惠", url: "https://music.163.com/song/media/outer/url?id=1995174272.mp3" },
+            { name: "小孩", artist: "罗森涛", url: "https://music.163.com/song/media/outer/url?id=2166584564.mp3" },
+            { name: "picapica.", artist: "8bite", url: "https://music.163.com/song/media/outer/url?id=2653839827.mp3" },
+            { name: "Rainbow", artist: "Rainbow", url: "https://music.163.com/song/media/outer/url?id=1996608829.mp3" },
+            { name: "old fashioned christmas", artist: "Lyn Lapid", url: "https://music.163.com/song/media/outer/url?id=2646838747.mp3" },
+            { name: "Moments Only for You", artist: "DEN", url: "https://music.163.com/song/media/outer/url?id=2742190201.mp3" },
+            { name: "Cape of Dandelions", artist: "Brien Cheng", url: "https://music.163.com/song/media/outer/url?id=2747911258.mp3" },
+            { name: "Until I Found You", artist: "Stephen Sanchez", url: "https://music.163.com/song/media/outer/url?id=1874585362.mp3" },
+            { name: "Reality", artist: "Richard Sanderson", url: "https://music.163.com/song/media/outer/url?id=1328962918.mp3" },
+            { name: "浆果", artist: "TINY7", url: "https://music.163.com/song/media/outer/url?id=2015896805.mp3" },
+            { name: "星と僕らと", artist: "Lyn", url: "https://music.163.com/song/media/outer/url?id=454224997.mp3" },
+            { name: "I Love You 3000", artist: "Stephanie Poetri", url: "https://music.163.com/song/media/outer/url?id=1374446646.mp3" },
+            { name: "나비소녀", artist: "EXO-K", url: "https://music.163.com/song/media/outer/url?id=27538354.mp3" },
+            { name: "두근거려 (Beautiful)", artist: "BAEKHYUN", url: "https://music.163.com/song/media/outer/url?id=31517929.mp3" },
+            { name: "日落供应商", artist: "桃德李Todd Li/柳戈", url: "https://music.163.com/song/media/outer/url?id=1953856778.mp3" },
+            { name: "Durian", artist: "Ocean Radio", url: "https://music.163.com/song/media/outer/url?id=1849011317.mp3" },
+            { name: "My Love Mine All Mine", artist: "Mitski", url: "https://music.163.com/song/media/outer/url?id=2120774092.mp3" },
+            { name: "Nothing Sweeter", artist: "Naomi Sharon", url: "https://music.163.com/song/media/outer/url?id=2116953936.mp3" },
+            { name: "Daydream", artist: "Jeff Bernat", url: "https://music.163.com/song/media/outer/url?id=2107008801.mp3" },
+            { name: "两小无猜", artist: "Max李玄", url: "https://music.163.com/song/media/outer/url?id=2600864145.mp3" },
+            { name: "Better With You", artist: "Jeff Bernat", url: "https://music.163.com/song/media/outer/url?id=2089023481.mp3" },
+            { name: "Golden Hour", artist: "JVKE/藤井風", url: "https://music.163.com/song/media/outer/url?id=2041948472.mp3" },
+            { name: "Paris in the Rain", artist: "Lauv", url: "https://music.163.com/song/media/outer/url?id=518904648.mp3" },
+            { name: "R&B All Night", artist: "KnowKnow/Higher Brothers", url: "https://music.163.com/song/media/outer/url?id=1408941731.mp3" },
+            { name: "Clues", artist: "Ashley Alisha", url: "https://music.163.com/song/media/outer/url?id=2117214224.mp3" },
+            { name: "캄캄해", artist: "HAAN/Chan/SHIRT/바이빈", url: "https://music.163.com/song/media/outer/url?id=2110972526.mp3" },
+            { name: "Chamomile", artist: "Jeff Bernat", url: "https://music.163.com/song/media/outer/url?id=2107008799.mp3" },
+            { name: "艾蜜莉", artist: "回春丹", url: "https://music.163.com/song/media/outer/url?id=1429237296.mp3" },
+            { name: "不列颠爱人", artist: "白日密语", url: "https://music.163.com/song/media/outer/url?id=2046823522.mp3" },
+            { name: "形容", artist: "沈以诚", url: "https://music.163.com/song/media/outer/url?id=1336856864.mp3" },
+            { name: "クリームソーダとシャンデリア", artist: "Edo_Ame江户糖/草食考拉",url:"https://music.163.com/song/media/outer/url?id=1877070976.mp3" },
+            { name: "缓慢味", artist: "囍浪", url: "https://music.163.com/song/media/outer/url?id=1967799744.mp3" },
+            { name: "叮当叮当", artist: "PIggy/Aioz", url: "https://music.163.com/song/media/outer/url?id=1906015837.mp3" },
+            { name: "花 太阳 彩虹 你", artist: "法老 & Mai & 肯迪仔", url: "https://music.163.com/song/media/outer/url?id=1826189041.mp3" },
+            { name: "听说我喜欢你", artist: "老番茄/Bo Peep", url: "https://music.163.com/song/media/outer/url?id=1960749853.mp3" },
+            { name: "Take Me With You", artist: "Fleurie/Ruslan", url: "https://music.163.com/song/media/outer/url?id=518895995.mp3" },
+            { name: "在那么多人之中", artist: "时尚SS", url: "https://music.163.com/song/media/outer/url?id=1869966043.mp3" },
+            { name: "My Jinji", artist: "落日飞车", url: "https://music.163.com/song/media/outer/url?id=438462713.mp3" },
+            { name: "今晚约会吧", artist: "SORROW", url: "https://music.163.com/song/media/outer/url?id=1929025019.mp3" },
+            { name: "告白", artist: "沈以诚", url: "https://music.163.com/song/media/outer/url?id=1336856449.mp3" },
+            { name: "见过水星", artist: "姜鹏Calm/很美味", url: "https://music.163.com/song/media/outer/url?id=1381305582.mp3" },
+            { name: "东京秋天微醺日落下的秋千", artist: "吴江涵", url: "https://music.163.com/song/media/outer/url?id=1497953185.mp3" },
+            { name: "Bedtime Story", artist: "D.S", url: "https://music.163.com/song/media/outer/url?id=1456216775.mp3" },
+            { name: "鱼仔", artist: "桃德李Todd Li", url: "https://music.163.com/song/media/outer/url?id=1306857404.mp3" },
+            { name: "初恋", artist: "回春丹", url: "https://music.163.com/song/media/outer/url?id=1873049720.mp3" },
+            { name: "温热蝙蝠日记", artist: "柳戈", url: "https://music.163.com/song/media/outer/url?id=1444242241.mp3" },
+            { name: "曲奇陷阱", artist: "陈志林Mega/浦东老农民", url: "https://music.163.com/song/media/outer/url?id=1491868594.mp3" },
+            { name: "red lips", artist: "沙一汀EL", url: "https://music.163.com/song/media/outer/url?id=1456659704.mp3" },
+            { name: "呼吸频率", artist: "扬科YANGK", url: "https://music.163.com/song/media/outer/url?id=1414095194.mp3" },
+            { name: "夕子", artist: "法老/泠风", url: "https://music.163.com/song/media/outer/url?id=1488990355.mp3" },
+            { name: "此生不换", artist: "青鸟飞鱼", url: "https://music.163.com/song/media/outer/url?id=25638340.mp3" },
+            { name: "知りたい", artist: "熊太kuma", url: "https://music.163.com/song/media/outer/url?id=1464888277.mp3" },
+            { name: "天下", artist: "张杰", url: "https://music.163.com/song/media/outer/url?id=191254.mp3" },
+            { name: "芬芳一生", artist: "毛不易", url: "https://music.163.com/song/media/outer/url?id=569214251.mp3" },
+            { name: "平凡的一天", artist: "毛不易", url: "https://music.163.com/song/media/outer/url?id=569214247.mp3" },
+            { name: "一荤一素", artist: "毛不易", url: "https://music.163.com/song/media/outer/url?id=569200212.mp3" },
+            { name: "朝汐", artist: "双笙/泠鸢yousa", url: "https://music.163.com/song/media/outer/url?id=1316479227.mp3" },
+            { name: "Frequency", artist: "Nao'ymt", url: "https://music.163.com/song/media/outer/url?id=28709057.mp3" },
+            { name: "每一句都很甜", artist: "薄荷er", url: "https://music.163.com/song/media/outer/url?id=1302621712.mp3" },
+            { name: "天天", artist: "余佳运", url: "https://music.163.com/song/media/outer/url?id=1440148562.mp3" },
+            { name: "爱情", artist: "火鸡", url: "https://music.163.com/song/media/outer/url?id=2003368185.mp3" },
+            { name: "浪漫爱", artist: "刘瑞琦", url: "https://music.163.com/song/media/outer/url?id=1475737616.mp3" },
+            { name: "One More Last Time", artist: "Henry Young/Ashley Alisha", url: "https://music.163.com/song/media/outer/url?id=1942576027.mp3" },
+            { name: "恋愛回避依存症", artist: "アーモロート不動产/Matthiola Records/莱妮娅Rynia",url:"https://music.163.com/song/media/outer/url?id=1842636329.mp3" },
+            { name: "我愛你-上海蟹-", artist: "カニ研究会", url: "https://music.163.com/song/media/outer/url?id=1949073459.mp3" },
+            { name: "風に薫る恋心", artist: "织袋兔", url: "https://music.163.com/song/media/outer/url?id=2160339070.mp3" },
+            { name: "we'll we'll we'll", artist: "그래쓰", url: "https://music.163.com/song/media/outer/url?id=2611534028.mp3" },
+            { name: "河流 demo", artist: "蛙池", url: "https://music.163.com/song/media/outer/url?id=1437251162.mp3" },
+            { name: "超喜欢你", artist: "沈以诚", url: "https://music.163.com/song/media/outer/url?id=1380262830.mp3" },
+            { name: "做我的猫", artist: "满舒克", url: "https://music.163.com/song/media/outer/url?id=519913462.mp3" },
+            { name: "心跳的证明", artist: "刘人语", url: "https://music.163.com/song/media/outer/url?id=1342798229.mp3" },
+            { name: "小星球", artist: "陈意涵Estelle", url: "https://music.163.com/song/media/outer/url?id=1361049505.mp3" },
+            { name: "恋人未满", artist: "穆祉丞", url: "https://music.163.com/song/media/outer/url?id=2755712496.mp3" },
+            { name: "至少还有你", artist: "林忆莲", url: "https://music.163.com/song/media/outer/url?id=5261901.mp3" },
+            { name: "偏爱", artist: "张芸京", url: "https://music.163.com/song/media/outer/url?id=5238992.mp3" },
+            { name: "和你", artist: "余佳运", url: "https://music.163.com/song/media/outer/url?id=420401511.mp3" },
+            { name: "宁夏", artist: "梁静茹", url: "https://music.163.com/song/media/outer/url?id=5237761.mp3" },
+            { name: "喜欢你", artist: "陈洁仪", url: "https://music.163.com/song/media/outer/url?id=5255657.mp3" },
+            { name: "护花使者", artist: "李克勤", url: "https://music.163.com/song/media/outer/url?id=113137.mp3" },
+            { name: "真空", artist: "房东的猫/夏日入侵企画", url: "https://music.163.com/song/media/outer/url?id=2163198662.mp3" },
+            { name: "恋愛ING", artist: "五月天", url: "https://music.163.com/song/media/outer/url?id=27965305.mp3" },
+            { name: "你", artist: "林依晨", url: "https://music.163.com/song/media/outer/url?id=4873540.mp3" },
+            { name: "还是会寂寞", artist: "陈绮贞", url: "https://music.163.com/song/media/outer/url?id=5237831.mp3" },
+            { name: "爱爱爱", artist: "方大同", url: "https://music.163.com/song/media/outer/url?id=5240523.mp3" },
+            { name: "分分钟需要你", artist: "莫文蔚", url: "https://music.163.com/song/media/outer/url?id=28232266.mp3" },
+            { name: "遇到", artist: "颜人中", url: "https://music.163.com/song/media/outer/url?id=1449794966.mp3" },
+            { name: "爱情讯息", artist: "yihuik苡慧", url: "https://music.163.com/song/media/outer/url?id=2724740279.mp3" },
+            { name: "打上花火", artist: "Daoko/米津玄師", url: "https://music.163.com/song/media/outer/url?id=496869422.mp3" },
+            { name: "恋愛サーキュレーション", artist: "花澤香菜", url: "https://music.163.com/song/media/outer/url?id=579954.mp3" },
+            { name: "就微笑了", artist: "张栋梁", url: "https://music.163.com/song/media/outer/url?id=4874568.mp3" },
+            { name: "底牌", artist: "Max / 邹沛沛", url: "https://music.163.com/song/media/outer/url?id=2120125578.mp3" },
+            { name: "我想以世纪和你在一起", artist: "棱镜乐队", url: "https://music.163.com/song/media/outer/url?id=1423179415.mp3" },
+            { name: "漫步香港1999", artist: "布鲁昔", url: "https://music.163.com/song/media/outer/url?id=2144934287.mp3" },
+            { name: "My Love", artist: "颜人中", url: "https://music.163.com/song/media/outer/url?id=1493976789.mp3" },
+            { name: "触碰不到的你", artist: "余佳运", url: "https://music.163.com/song/media/outer/url?id=1454670699.mp3" },
+            { name: "想去海边", artist: "夏日入侵企画", url: "https://music.163.com/song/media/outer/url?id=1413863166.mp3" },
+            { name: "让我为你唱首歌", artist: "张星特", url: "https://music.163.com/song/media/outer/url?id=1873355237.mp3" },
+            { name: "私奔到月球", artist: "陈绮贞/五月天", url: "https://music.163.com/song/media/outer/url?id=5239100.mp3" },
+            { name: "간단한 노래", artist: "HANN/Chan/Gist", url: "https://music.163.com/song/media/outer/url?id=1955883609.mp3" },
+            { name: "easy 2 love", artist: "Giwon/Gist", url: "https://music.163.com/song/media/outer/url?id=2080079858.mp3" },
+            { name: "썸", artist: "多愿/Junggigo/秀斌/雪娥", url: "https://music.163.com/song/media/outer/url?id=420134801.mp3" },
+            { name: "강남역 4번출구", artist: "Plastic/Fallin` Dild", url: "https://music.163.com/song/media/outer/url?id=39436189.mp3" },
+            { name: "留在身边", artist: "NaCho", url: "https://music.163.com/song/media/outer/url?id=1463741292.mp3" },
+            { name: "真夜中のドア ", artist: "中島愛", url: "https://music.163.com/song/media/outer/url?id=1342964533.mp3" },
+            { name: "P.S I LOVE YOU", artist: "Paul Partohap", url: "https://music.163.com/song/media/outer/url?id=1955448055.mp3" },
+            { name: "My Beauty", artist: "VERIVERY", url: "https://music.163.com/song/media/outer/url?id=1396146120.mp3" },
+            { name: "Seven", artist: "Yorch", url: "https://music.163.com/song/media/outer/url?id=2048253476.mp3" },
+            { name: "春雪", artist: "裘德", url: "https://music.163.com/song/media/outer/url?id=2680959706.mp3" },
+            { name: "般配", artist: "江皓南", url: "https://music.163.com/song/media/outer/url?id=1859339684.mp3" },
+            { name: "day 1", artist: "Casz", url: "https://music.163.com/song/media/outer/url?id=2079853968.mp3" },
+            { name: "fairy", artist: "Dvwn", url: "https://music.163.com/song/media/outer/url?id=1327191747.mp3" },
+            { name: "Sweet Dreams", artist: "TOMORROW X TOGETHER", url: "https://music.163.com/song/media/outer/url?id=1906911368.mp3" },
+            { name: "Lluvia de Verano", artist: "Kira Brown/AMEX", url: "https://music.163.com/song/media/outer/url?id=1471933520.mp3" },
+            { name: "荒屿", artist: "余佳运", url: "https://music.163.com/song/media/outer/url?id=2116792369.mp3" },
+            { name: "特别的人", artist: "Chanlex", url: "https://music.163.com/song/media/outer/url?id=1820314965.mp3" },
+            { name: "time machine", artist: "mj apanay/aren park", url: "https://music.163.com/song/media/outer/url?id=2146869011.mp3" },
+            { name: "太阳", artist: "王巨星", url: "https://music.163.com/song/media/outer/url?id=1385856956.mp3" },
+            { name: "Fallin' Out", artist: "Keyshia Cole", url: "https://music.163.com/song/media/outer/url?id=564480.mp3" },
+            { name: "罗生门", artist: "梨冻紧/Wiz_H张子豪", url: "https://music.163.com/song/media/outer/url?id=1456890009.mp3" },
+            { name: "爱你", artist: "很美味", url: "https://music.163.com/song/media/outer/url?id=2150523511.mp3" },
+            { name: "世界は恋に落ちている", artist: "CHiCO with HoneyWorks", url: "https://music.163.com/song/media/outer/url?id=28891491.mp3" },
+            { name: "Heaven", artist: "Ailee", url: "https://music.163.com/song/media/outer/url?id=33894274.mp3" },
+            { name: "狂恋你", artist: "陆杰awr", url: "https://music.163.com/song/media/outer/url?id=1991835721.mp3" },
+            { name: "起风了", artist: "买辣椒也用券", url: "https://music.163.com/song/media/outer/url?id=1330348068.mp3" },
+            { name: "明天过后", artist: "张杰", url: "https://music.163.com/song/media/outer/url?id=191248.mp3" },
+            { name: "潮汐恋上月亮", artist: "金玟岐", url: "https://music.163.com/song/media/outer/url?id=1866465476.mp3" },
+            { name: "幹物女(WeiWei)", artist: "封茗囧菌", url: "https://music.163.com/song/media/outer/url?id=35345243.mp3" },
+            { name: "失眠飞行", artist: "接个吻，开一枪/沈以诚/薛明媛", url: "https://music.163.com/song/media/outer/url?id=1365898499.mp3" },
+            { name: "就这样和你在一起", artist: "蝴蝶效应(B.E.)", url: "https://music.163.com/song/media/outer/url?id=1326773330.mp3" },
+            { name: "浴室", artist: "deca joins", url: "https://music.163.com/song/media/outer/url?id=483378334.mp3" },
+            { name: "你能感受到我的心吗", artist: "王博文", url: "https://music.163.com/song/media/outer/url?id=1398283848.mp3" },
+            { name: "Fiction", artist: "Beast", url: "https://music.163.com/song/media/outer/url?id=25638967.mp3" },
+            { name: "你的眼睛像星星", artist: "乐乐", url: "https://music.163.com/song/media/outer/url?id=3326399703.mp3" },
+            { name: "妙龄童", artist: "陈粒", url: "https://music.163.com/song/media/outer/url?id=2749430419.mp3" },
+            { name: "99", artist: "TizzyT", url: "https://music.163.com/song/media/outer/url?id=2741144144.mp3" },
+            { name: "まどろみ", artist: "具島直子", url: "https://music.163.com/song/media/outer/url?id=604841.mp3" },
+            { name: "桃子", artist: "吴琳珂Moske", url: "https://music.163.com/song/media/outer/url?id=3320311065.mp3" },
+            { name: "梦游", artist: "赖仔Morris", url: "https://music.163.com/song/media/outer/url?id=1465292956.mp3" },
+            { name: "我应该去爱你", artist: "Evan李韩宇", url: "https://music.163.com/song/media/outer/url?id=1443997393.mp3" },
+            { name: "慢慢等", artist: "迟柏林", url: "https://music.163.com/song/media/outer/url?id=1417136806.mp3" },
+            { name: "世界が愛おしく見える", artist: "harusari", url: "https://music.163.com/song/media/outer/url?id=2747634508.mp3" },
+            { name: "Complicated", artist: "Dahl_", url: "https://music.163.com/song/media/outer/url?id=2060567211.mp3" },
+            { name: "不悔", artist: "小曲儿/HITA", url: "https://music.163.com/song/media/outer/url?id=175534.mp3" },
+            { name: "FRAGILE", artist: "山下達郎", url: "https://music.163.com/song/media/outer/url?id=28712318.mp3" },
+            { name: "Hi Fine Shyt", artist: "张天枢/ZIK/FIND US.", url: "https://music.163.com/song/media/outer/url?id=2712684289.mp3" },
+            { name: "Rooftop", artist: "N.Flying", url: "https://music.163.com/song/media/outer/url?id=1385633877.mp3" },
+            { name: "Mr.Chu", artist: "小宅", url: "https://music.163.com/song/media/outer/url?id=2132042144.mp3" },
+            { name: "One of a Kind", artist: "Sam Ock/Sarah Kang", url: "https://music.163.com/song/media/outer/url?id=1451332746.mp3" },
+            { name: "足够", artist: "周星星", url: "https://music.163.com/song/media/outer/url?id=557667045.mp3" },
+            { name: "Palette", artist: "Andora/Will Stetson", url: "https://music.163.com/song/media/outer/url?id=2608218741.mp3" },
+            { name: "遇见", artist: "郑润泽", url: "https://music.163.com/song/media/outer/url?id=1345571065.mp3" },
+            { name: "为你写诗", artist: "火鸡", url: "https://music.163.com/song/media/outer/url?id=1932593070.mp3" },
+            { name: "悬溺", artist: "葛东琪", url: "https://music.163.com/song/media/outer/url?id=1397345903.mp3" },
+            { name: "安和桥", artist: "宋冬野", url: "https://music.163.com/song/media/outer/url?id=27646205.mp3" },
+            { name: "吹梦到西洲", artist: "恋恋故人难/黄诗扶/王敬轩（妖扬）", url: "https://music.163.com/song/media/outer/url?id=1376873330.mp3" },
+            { name: "幕后者", artist: "李俊", url: "https://music.163.com/song/media/outer/url?id=1409535406.mp3" },
+            { name: "99次我爱他", artist: "杨胖雨", url: "https://music.163.com/song/media/outer/url?id=2135284706.mp3" },
+            { name: "普通朋友", artist: "宋雨琦", url: "https://music.163.com/song/media/outer/url?id=2110023759.mp3" },
+            { name: "靠近一点点", artist: "心甜", url: "https://music.163.com/song/media/outer/url?id=1451030584.mp3" },
+            { name: "阿拉斯加海湾", artist: "蓝心羽", url: "https://music.163.com/song/media/outer/url?id=1500569811.mp3" },
+            { name: "牵丝戏", artist: "银临/Aki阿杰", url: "https://music.163.com/song/media/outer/url?id=30352891.mp3" },
+            { name: "橘色气球", artist: "江映蓉", url: "https://music.163.com/song/media/outer/url?id=251602.mp3" },
+            { name: "Call of Silence", artist: "Eternal·Raijin", url: "https://music.163.com/song/media/outer/url?id=1388595437.mp3" },
+            { name: "凄美地", artist: "郭顶", url: "https://music.163.com/song/media/outer/url?id=436346833.mp3" },
+            { name: "小确幸", artist: "陈思函", url: "https://music.163.com/song/media/outer/url?id=223464.mp3" },
+            { name: "christmas lights", artist: "Valley", url: "https://music.163.com/song/media/outer/url?id=2096348500.mp3" },
+            { name: "Evergreen", artist: "Anson Seabra", url: "https://music.163.com/song/media/outer/url?id=2649027188.mp3" },
+            { name: "这就是爱", artist: "王心凌", url: "https://music.163.com/song/media/outer/url?id=1480378522.mp3" },
+            { name: "Gracie", artist: "Will Linley", url: "https://music.163.com/song/media/outer/url?id=2070293070.mp3" },
+            { name: "saturday.", artist: "8bite", url: "https://music.163.com/song/media/outer/url?id=2057318547.mp3" },
+            { name: "City Lights", artist: "Connor Price", url: "https://music.163.com/song/media/outer/url?id=1920853939.mp3" },
+            { name: "爱丫爱丫", artist: "By2", url: "https://music.163.com/song/media/outer/url?id=406737348.mp3" },
+            { name: "Lost With You", artist: "Patrick Watson", url: "https://music.163.com/song/media/outer/url?id=1488919053.mp3" },
+            { name: "屋顶", artist: "周杰伦/温岚/吴宗", url: "https://music.163.com/song/media/outer/url?id=5257138.mp3" },
+            { name: "summer nights", artist: "The Millennial Club", url: "https://music.163.com/song/media/outer/url?id=1474565921.mp3" },
+            { name: "恋爱达人 ", artist: "徐熙娣/罗志祥", url: "https://music.163.com/song/media/outer/url?id=5257154.mp3" },
+            { name: "Shortcut To Heaven", artist: "lullaboy", url: "https://music.163.com/song/media/outer/url?id=1983697828.mp3" },
+            { name: "blu luv", artist: "Patryk X", url: "https://music.163.com/song/media/outer/url?id=1879011415.mp3" },
+            { name: "拼图爱", artist: "蒋孜怡/岳燃", url: "https://music.163.com/song/media/outer/url?id=2655850235.mp3" },
+            { name: "总有一天你会出现在我身边", artist: "棱镜乐队", url: "https://music.163.com/song/media/outer/url?id=1303027499.mp3" },
+            { name: "リナリア", artist: "まるりとりゅうが", url: "https://music.163.com/song/media/outer/url?id=1833299265.mp3" },
+            { name: "恋", artist: "多多poi", url: "https://music.163.com/song/media/outer/url?id=1852070279.mp3" },
+            { name: "ただ君に晴れ", artist: "ヨルシカ", url: "https://music.163.com/song/media/outer/url?id=557579321.mp3" },
+            { name: "Blueberry Cadillac", artist: "Landon Sears", url: "https://music.163.com/song/media/outer/url?id=484311992.mp3" },
+            { name: "Flames", artist: "11:11", url: "https://music.163.com/song/media/outer/url?id=1390601339.mp3" },
+            { name: "The Most Beautiful Thing", artist: "Bruno Major", url: "https://music.163.com/song/media/outer/url?id=1437149744.mp3" },
+            { name: "Never Love Again", artist: "Anthony Hamilton", url: "https://music.163.com/song/media/outer/url?id=16323061.mp3" },
+            { name: "Reason", artist: "11:11", url: "https://music.163.com/song/media/outer/url?id=1388964807.mp3" },
+            { name: "Naked", artist: "MALIA", url: "https://music.163.com/song/media/outer/url?id=528273705.mp3" },
+            { name: "SWEET SONG", artist: "王瀚哲 (中国BOY)", url: "https://music.163.com/song/media/outer/url?id=1942756066.mp3" },
+            { name: "暖", artist: "DEN", url: "https://music.163.com/song/media/outer/url?id=3312605079.mp3" },
+            { name: "偷偷爱过你", artist: "王澳楠EVE", url: "https://music.163.com/song/media/outer/url?id=2051861420.mp3" },
+            { name: "乌云天", artist: "老番茄", url: "https://music.163.com/song/media/outer/url?id=2721060283.mp3" },
+            { name: "All That I Need", artist: "All That I Need", url: "https://music.163.com/song/media/outer/url?id=1981373196.mp3" },
+            { name: "点水",  artist: "杨丞琳", url: "https://music.163.com/song/media/outer/url?id=29710882.mp3" },
+            { name: "风，雾，阳光和你", artist: "很美味", url: "https://music.163.com/song/media/outer/url?id=1977216700.mp3" },
+            { name: "i won't let you feel alone again", artist: "Demxntia", url: "https://music.163.com/song/media/outer/url?id=1337981483.mp3" },
+            { name: "부드러운", artist: "J_ust", url: "https://music.163.com/song/media/outer/url?id=441566368.mp3" },
+            { name: "日月同辉", artist: "银河快递", url: "https://music.163.com/song/media/outer/url?id=2674749290.mp3" },
+            { name: "But U", artist: "NINEONE#乃万", url: "https://music.163.com/song/media/outer/url?id=1459232593.mp3" },
+            { name: "想说", artist: "颜人中", url: "https://music.163.com/song/media/outer/url?id=1461142410.mp3" },
+            { name: "可愛くなりたい", artist: "HoneyWorks/鎖那", url: "https://music.163.com/song/media/outer/url?id=427419509.mp3" },
+            { name: "那一刻心动", artist: "任子墨/刘瑞琦", url: "https://music.163.com/song/media/outer/url?id=2742976162.mp3" },
+            { name: "恋爱駅", artist: "Yika", url: "https://music.163.com/song/media/outer/url?id=2029892532.mp3" },
+            { name: "有幸", artist: "赵砚卿", url: "https://music.163.com/song/media/outer/url?id=1382423403.mp3" },
+            { name: "在你身边就失去超能力", artist: "刘思鉴", url: "https://music.163.com/song/media/outer/url?id=1450083773.mp3" },
+            { name: "I Remember", artist: "MOCCA", url: "https://music.163.com/song/media/outer/url?id=3026583.mp3" },
+            { name: "Dehors", artist: "JORDANN", url: "https://music.163.com/song/media/outer/url?id=1815725297.mp3" },
+            { name: "Midnight Call", artist: "ぜったくん/kojikoji", url: "https://music.163.com/song/media/outer/url?id=1487445030.mp3" },
+            { name: "真夜中のドア〜stay with me", artist: "松原みき", url: "https://music.163.com/song/media/outer/url?id=1317285056.mp3" },
+            { name: "T.P.O", artist: "荣宰", url: "https://music.163.com/song/media/outer/url?id=2606303361.mp3" },
+            { name: "果实", artist: "陈粒", url: "https://music.163.com/song/media/outer/url?id=2717588324.mp3" },
+            { name: "海岛与浪", artist: "Kukey", url: "https://music.163.com/song/media/outer/url?id=2701683314.mp3" },
+            { name: "Only One", artist: "BoA", url: "https://music.163.com/song/media/outer/url?id=26343056.mp3" },
+            { name: "初雪之前", artist: "邹沛沛", url: "https://music.163.com/song/media/outer/url?id=3322040726.mp3" },
+            { name: "缓缓", artist: "颜人中", url: "https://music.163.com/song/media/outer/url?id=2624575315.mp3" },
+            { name: "见面就告白吧", artist: "庄东茹（豆芽鱼）", url: "https://music.163.com/song/media/outer/url?id=2046795480.mp3" },
+            { name: "爱你", artist: "汪昱名", url: "https://music.163.com/song/media/outer/url?id=441618579.mp3" },
+            { name: "妄想", artist: "姚佳顺子", url: "https://music.163.com/song/media/outer/url?id=2715918398.mp3" },
+            { name: "One Wish", artist: "Ray J", url: "https://music.163.com/song/media/outer/url?id=20249585.mp3" },
+            { name: "秋天的童话", artist: "张杰", url: "https://music.163.com/song/media/outer/url?id=191015.mp3" },
+            { name: "暗恋魔术Crushcraft", artist: "LUlu戴星露", url: "https://music.163.com/song/media/outer/url?id=2696673981.mp3" },
+            { name: "Till We Fall in Love", artist: "颜人中", url: "https://music.163.com/song/media/outer/url?id=1911556553.mp3" },
+            { name: "想念你的日子", artist: "郑润泽", url: "https://music.163.com/song/media/outer/url?id=3312198109.mp3" },
+            { name: "松鼠鱼", artist: "Vansdaddy", url: "https://music.163.com/song/media/outer/url?id=2137148648.mp3" },
+            { name: "风吹来爱的诗篇", artist: "左湘晋", url: "https://music.163.com/song/media/outer/url?id=3312946151.mp3" },
+            { name: "Star", artist: "XMASwu(吴骜)", url: "https://music.163.com/song/media/outer/url?id=1899705498.mp3" },
+            { name: "圈养玫瑰", artist: "暴躁的兔子", url: "https://music.163.com/song/media/outer/url?id=584155.mp3" },
+            { name: "いつも何度でも", artist: "伊藤サチコ", url: "https://music.163.com/song/media/outer/url?id=1406858225.mp3" },
+            { name: "磁场电化学", artist: "RUNCII/BlackC", url: "https://music.163.com/song/media/outer/url?id=2608124803.mp3" },
+            { name: "他还是那年的他", artist: "庄东茹（豆芽鱼）", url: "https://music.163.com/song/media/outer/url?id=1444610501.mp3" },
+            { name: "Yes", artist: "Latif", url: "https://music.163.com/song/media/outer/url?id=1890733342.mp3" },
+            { name: "太多的爱", artist: "kinkis", url: "https://music.163.com/song/media/outer/url?id=402431028.mp3" },
+            { name: "PILLOWTALK", artist: "ZAYN", url: "https://music.163.com/song/media/outer/url?id=402431028.mp3" },
+            { name: "finch.", artist: "8bite", url: "https://music.163.com/song/media/outer/url?id=2653843257.mp3" },
+            { name: "Cloud Letters", artist: "DEN", url: "https://music.163.com/song/media/outer/url?id=3312598695.mp3" },
+            { name: "Just One Last Dance", artist: "Sarah Connor",url:"https://music.163.com/song/media/outer/url?id=3405409.mp3" },
+            { name: "惦念你", artist: "邹沛沛", url: "https://music.163.com/song/media/outer/url?id=2666966672.mp3" },
+            { name: "fifty-year spun", artist: "金車厘子", url: "https://music.163.com/song/media/outer/url?id=1878039034.mp3" },
+            { name: "IS THIS LOVE", artist: "XG", url: "https://music.163.com/song/media/outer/url?id=2641928127.mp3" },
+            { name: "梦寐", artist: "十四SAMWISE/YBA", url: "https://music.163.com/song/media/outer/url?id=2692020240.mp3" },
+            { name: "It's You", artist: "HENRY刘宪华", url: "https://music.163.com/song/media/outer/url?id=518863926.mp3" },
+            { name: "One Day", artist: "MONSTA X", url: "https://music.163.com/song/media/outer/url?id=1873354931.mp3" },
+            { name: "Oops, My Bad", artist: "IFTY FIFTY", url: "https://music.163.com/song/media/outer/url?id=3324074365.mp3" },
+            { name: "Okinawa", artist: "92914", url: "https://music.163.com/song/media/outer/url?id=1316824503.mp3" },
+            { name: "BBUU!", artist: "PLAVE", url: "https://music.163.com/song/media/outer/url?id=3324083714.mp3" },
+            { name: "let's go picnic", artist: "George", url: "https://music.163.com/song/media/outer/url?id=864000688.mp3" },
+            { name: "Polaroid Love", artist: "ENHYPEN", url: "https://music.163.com/song/media/outer/url?id=2139692862.mp3" },
+            { name: "너만 생각해", artist: "HENRY刘宪华", url: "https://music.163.com/song/media/outer/url?id=1422944068.mp3" },
+            { name: "너 하나만", artist: "金泰宇", url: "https://music.163.com/song/media/outer/url?id=29715527.mp3" },
+            { name: "Goodbye", artist: "Sam Ock", url: "https://music.163.com/song/media/outer/url?id=3320054694.mp3" },
+            { name: "데리러 갈게", artist: "Standing Egg", url: "https://music.163.com/song/media/outer/url?id=445462646.mp3" },
+            { name: "좋아 좋아", artist: "气象预报", url: "https://music.163.com/song/media/outer/url?id=32450401.mp3" },
+            { name: "Amber", artist: "oftn/Sonny Zero", url: "https://music.163.com/song/media/outer/url?id=2130698683.mp3" },
+            { name: "HANDS UP", artist: "HENRY刘宪华/pH-1", url: "https://music.163.com/song/media/outer/url?id=1496578705.mp3" },
+            { name: "lost you twice", artist: "关浩德Walter", url: "https://music.163.com/song/media/outer/url?id=1928483830.mp3" },
+            { name: "Winter Sleep", artist: "IU", url: "https://music.163.com/song/media/outer/url?id=2021450406.mp3" },
+            { name: "Sweet", artist: "Cigarettes After Sex", url: "https://music.163.com/song/media/outer/url?id=480769653.mp3" },
+            { name: "Bloom", artist: "The Paper Kites", url: "https://music.163.com/song/media/outer/url?id=27848769.mp3" },
+            { name: "云边的风筝", artist: "周深", url: "https://music.163.com/song/media/outer/url?id=2600804126.mp3" },
+            { name: "Back To U", artist: "SLANDER/William Black",url:"https://music.163.com/song/media/outer/url?id=1442681212.mp3" },
+            { name: "不将就", artist: "李荣浩", url: "https://music.163.com/song/media/outer/url?id=31654343.mp3" },
+            { name: "제주도의 푸른 밤", artist: "太妍", url: "https://music.163.com/song/media/outer/url?id=409646185.mp3" },
+            { name: "Christmas Day", artist: "Dido", url: "https://music.163.com/song/media/outer/url?id=2416261.mp3" },
+            { name: "雪屋 / IGLOOOO ", artist: "鶴 The Crane/moon tang", url: "https://music.163.com/song/media/outer/url?id=2746882200.mp3" },
+            { name: "偷偷做个梦", artist: "穆祉丞", url: "https://music.163.com/song/media/outer/url?id=3315527773.mp3" },
+            { name: "惯性反应", artist: "丁芙妮", url: "https://music.163.com/song/media/outer/url?id=2053388691.mp3" },
+            { name: "不差", artist: "郑润泽", url: "https://music.163.com/song/media/outer/url?id=2089114388.mp3" },
+            { name: "Stay", artist: "Galdive", url: "https://music.163.com/song/media/outer/url?id=2057988270.mp3" },
+            { name: "If Only You Knew", artist: "Ollie", url: "https://music.163.com/song/media/outer/url?id=1419178443.mp3" },
+            { name: "Take me Hand Acoustic", artist: "Cécile Corbel", url: "https://music.163.com/song/media/outer/url?id=1442021826.mp3" },
+            { name: "走麦田", artist: "裁缝铺", url: "https://music.163.com/song/media/outer/url?id=2045135496.mp3" },
+            { name: "I wonder", artist: "Da-iCE", url: "https://music.163.com/song/media/outer/url?id=2144341808.mp3" },
+            { name: "斜陽", artist: "ヨルシカ", url: "https://music.163.com/song/media/outer/url?id=2045828022.mp3" },
+            { name: "keep your eyes on me", artist: "三棱镜/Zy", url: "https://music.163.com/song/media/outer/url?id=2686958558.mp3" },
+            { name: "Spinning over You", artist: "REYKO", url: "https://music.163.com/song/media/outer/url?id=1483682837.mp3" },
+            { name: "Sleep Well", artist: "d4vd", url: "https://music.163.com/song/media/outer/url?id=2049728210.mp3" },
+            { name: "Night", artist: "keshi", url: "https://music.163.com/song/media/outer/url?id=2626680753.mp3" },
+            { name: "I Need You Most Of All", artist: "Stephen Sanchez", url: "https://music.163.com/song/media/outer/url?id=2084277929.mp3" },
+            { name: "Real World", artist: "雷擎", url: "https://music.163.com/song/media/outer/url?id=1897351395.mp3" },
+            { name: "I love us", artist: "周兴哲/魏如萱", url: "https://music.163.com/song/media/outer/url?id=2650022071.mp3" },
+            { name: "彼日的下晡", artist: "缓缓 Huan Huan", url: "https://music.163.com/song/media/outer/url?id=2087077293.mp3" },
+            { name: "我想和你一起", artist: "温蒂漫步", url: "https://music.163.com/song/media/outer/url?id=2084394983.mp3" },
+            { name: "Last Summer ", artist: "我是機車少女", url: "https://music.163.com/song/media/outer/url?id=2084344868.mp3" },
+            { name: "Irene", artist: "Jimmy Brown", url: "https://music.163.com/song/media/outer/url?id=1449320022.mp3" },
+            { name: "Midnight", artist: "offonoff", url: "https://music.163.com/song/media/outer/url?id=431259721.mp3" },
+            { name: "Hello", artist: "Albert Posis", url: "https://music.163.com/song/media/outer/url?id=2070752867.mp3" },
+            { name: "Maybe We Could Be a Thing", artist: "Jesse Barrera/Michael Carreon/Albert Posis", url: "https://music.163.com/song/media/outer/url?id=1923140464.mp3" },
+            { name: "universe", artist: "Thuy", url: "https://music.163.com/song/media/outer/url?id=1837749118.mp3" },
+            { name: "Future Love", artist: "MALIA", url: "https://music.163.com/song/media/outer/url?id=1826613971.mp3" },
+            { name: "Lemonade", artist: "Danny Polo", url: "https://music.163.com/song/media/outer/url?id=1441665949.mp3" },
+            { name: "More Than Love", artist: "MALIA", url: "https://music.163.com/song/media/outer/url?id=1919354369.mp3" },
+            { name: "i need you more", artist: "Sweet The Kid/Suyo", url: "https://music.163.com/song/media/outer/url?id=1930267006.mp3" },
+            { name: "Say Less", artist: "Colette Lush/Robbie Dean", url: "https://music.163.com/song/media/outer/url?id=1353208435.mp3" },
+            { name: "Crying in the Club", artist: "Janine", url: "https://music.163.com/song/media/outer/url?id=1892247019.mp3" },
+            { name: "I Don't Wanna Be Okay Without You", artist: "Charlie Burg", url: "https://music.163.com/song/media/outer/url?id=1311662144.mp3" },
+            { name: "Get You", artist: "Daniel Caesar/Kali Uchis", url: "https://music.163.com/song/media/outer/url?id=441116182.mp3" },
+            { name: "Rest Assured", artist: "Jeff Bernat/Albert Posis/Jesse Barrera/PRVDNT", url: "https://music.163.com/song/media/outer/url?id=1940134778.mp3" },
+            { name: "over and over", artist: "sky", url: "https://music.163.com/song/media/outer/url?id=1345708671.mp3" },
+            { name: "Slow Down", artist: "Mac Ayres", url: "https://music.163.com/song/media/outer/url?id=519935113.mp3" },
+            { name: "无问", artist: "毛不易", url: "https://music.163.com/song/media/outer/url?id=525278524.mp3" }
+        ];
+
+        const POETIC_REASONS = ["⸝⸝>  ̫ <⸝⸝","ovo","ㅇㅅㅇ","⦁ ㅈ -","˶ • × • ˶","/•᷅o•᷄\\୭","^⦁᎑-^","⦁֊⦁","૮₍ ´ ꒳ `₎ა","₍ᐢ..ᐢ₎ᐝ","՞˶･֊･˶՞","•∞︎•","ෆ  ̫ ෆ","ㅇꇴㅇ","ᐢ_   ̫ _ᐢ","ㅇㅈㅇ","⌯'ᵕ'⌯","₍ᐢ..ᐢ₎ᐝ","⪩. .⪨","꩜ᯅ꩜","^>៸៸៸៸<^˶","＞ヮ＜","˶₍˄.͡˳̫.˄₎ฅ˒˒","˃ 𖥦 ˂","˶>ಲ<˶","˶>ᴗ<˶","⦁֊⦁꧞","• ◡ •","ฅᐢ..ᐢ₎","ᗦ↞︎◃︎","꩜' - '꩜","¯꒳¯","´꒳`","•-•ಣ","ꔷ × ꔷ","ᯠ₋   ̫ ₋ᯄ","(⸝⸝› з ‹⸝⸝)♡","(⑉• •⑉)♡","ฅ՞•ﻌ•՞ฅ","˶╸▵╺˶","⌯'ᵕ'⌯","ʢᴗ.ᴗʡᶻ","ʚ˃ ᵕ ˂ ɞ","˶ᵒ ᵕ ˂˶","ㅇㅋㅇ","ㅎㅇㅎ","ㅎㅅㅎ","❛ ֊ ❛","⏑ ⏑","≧ ≦","• •","•͈ ₃ •͈","๐•ᴗ•๐","⌯>ᗜ<⌯","⌯˃~˂⌯","⌯･ᴗ･⌯","⌯•͈ ₃ •͈⌯","⌯^𖥦^⌯","૮ • ·̫ •̥ ა","𑁊^.  ̫ .^𑁊","^ ̳• ·̫ • ̳^","ꉂ ･ ･ ☆","♡(o^^o)♡","･:*･ʕ,,•ᴥ•,,ʔ","(`ω´)","ʚ₍ᐢ.̫.ᐢ₎ɞ","(^ω^)","(˵˃ᗜ˂˵)","(꒪ˊ꒳ˋ꒪)","𐔌˘- · •̤ᐢ𐦯","໒꒰ྀི⏑ ˕⏑ ྀི꒱७","૮꒰ྀི◜༝◝ ꒱ྀིა","૮(ྀི ◞ﻌ◟ )ྀིა","ᐡ•̥ •̥)､","૮ ྀིっ˔ ◟ ྀིა","(ᐢ._.ᐢ;)՞","᧔ෆ᧓ ✩","₊‧°𐐪♡𐑂°‧₊","°₊·♡⋆⑅˚₊","𓇼 ೀ","ᕱ⑅ᕱ","૮₍´• ˕ •`₎ა","૮ ’• ˕ •` ა","૮₍˶• . • ⑅₎ა","૮₍ ˃̵͈᷄ . ˂̵͈᷅ ₎ა","૮ •ﻌ- ა","૮ • ᴥ • ა","૮₍˶ᵔ ᵕ ᵔ˶₎ა","૮₍｡´• ˕ •`｡₎ა","✧੯•́໒꒱","₍ᐢ..ᐢ₎","₍ᐢ ̥ ̮ ̥ᐢ₎","♥₍ᐢ. .ᐢ₎","₍ᐢ.ˬ.⑅ᐢ₎","ଘ(੭ˊᵕˋ)੭","ʚ˃ ᵕ ˂ ɞ","•̀ᴗ•́","՞˶･֊･˶՞","⌯>𖥦<⌯ಣ","=^･ᴥ･^=","^ ̳ᴗ  ̫ ᴗ ̳^","ฅ^•𐃷•^ฅ"];
+		
+        const FORTUNES = [
+{
+  type: '大吉',
+  title: '第一签 姜公封相',
+  suit: ['谋事推进', '争取位置'],
+  avoid: ['犹豫拖延'],
+  advice: '灵签求得第一枝，龙虎风云际会时；一旦凌霄扬自乐，任君来往赴瑶池。时来运转，功名成就，万事顺遂。'
+},
+{
+  type: '大吉',
+  title: '第二签 张子房游赤松',
+  suit: ['借力前行', '结识关键人物'],
+  avoid: ['单打独斗'],
+  advice: '上人指示白云乡，事业功名各有方；若遇贵人来指引，前途自此更辉煌。贵人相助，前途光明。'
+},
+{
+  type: '中吉',
+  title: '第三签 董永卖身',
+  suit: ['长期投入', '踏实执行'],
+  avoid: ['急于求成'],
+  advice: '目前虽苦未为苦，后来甘甜始是真；只要坚心行正道，终须劳碌得其成。先难后易，付出必有回报。'
+},
+{
+  type: '大吉',
+  title: '第四签 文王访贤',
+  suit: ['寻求合作', '引入外援'],
+  avoid: ['独断专行'],
+  advice: '文王千里访贤臣，一旦相逢话便真；若识进退知收敛，名利自然不误身。得贤得助，成事在望。'
+},
+{
+  type: '中吉',
+  title: '第五签 刘晨遇仙',
+  suit: ['等待窗口期', '观察变化'],
+  avoid: ['仓促决断'],
+  advice: '前程消息未分明，恰似云遮月未清；若待云开明月现，自然万事得分明。时机未明，静候转机。'
+},
+{
+  type: '吉',
+  title: '第六签 王羲之归隐',
+  suit: ['调整节奏', '修复自身'],
+  avoid: ['强行突破'],
+  advice: '流水落花春去也，世间万事总无常；不如守静修其本，自得清闲免祸殃。宜守不宜进。'
+},
+{
+  type: '大吉',
+  title: '第七签 苏秦得志',
+  suit: ['成果兑现', '向上突破'],
+  avoid: ['否定过往努力'],
+  advice: '困龙一旦得云兴，直上青霄万里程；不是当年勤苦力，怎能今日显威名。多年积累终有成。'
+},
+{
+  type: '中吉',
+  title: '第八签 范蠡归湖',
+  suit: ['主动收尾', '风险管理'],
+  avoid: ['贪恋高位'],
+  advice: '功成名就莫贪求，急流勇退最为优；若能识得其中意，一世安然不用愁。知退为福。'
+},
+{
+  type: '吉',
+  title: '第九签 韩信受胯',
+  suit: ['承压前行', '等待翻盘'],
+  avoid: ['情绪反击'],
+  advice: '忍辱负重未为愚，时来方知志不虚；一朝际会风云合，白日青天展远图。当前受压，后有转机。'
+},
+{
+  type: '大吉',
+  title: '第十签 岳飞出世',
+  suit: ['坚持原则', '稳步推进'],
+  avoid: ['投机取巧'],
+  advice: '一片忠心照世间，纵逢险阻志弥坚；但行正道无须问，自有青史在人前。守正必吉。'
+},
+{
+  type: '中吉',
+  title: '第十一签 相如题桥',
+  suit: ['积累实力', '延迟兑现'],
+  avoid: ['急于表现'],
+  advice: '桥头题字志气高，未得风云且自劳；今日忍心埋头过，他年平步上青霄。志在远方，需耐时。'
+},
+{
+  type: '大吉',
+  title: '第十二签 李白遇知己',
+  suit: ['表达自我', '拓展圈层'],
+  avoid: ['封闭自己'],
+  advice: '知音相遇话相投，从此前程不用忧；万里鹏程今始发，一声长啸上高楼。得遇知己，事事顺。'
+},
+{
+  type: '吉',
+  title: '第十三签 邵康节定数',
+  suit: ['顺势调整', '接受现实'],
+  avoid: ['强行逆转'],
+  advice: '数有生成不必疑，强求反惹是和非；顺天应命随时转，自有安然一日期。顺势而行。'
+},
+{
+  type: '中吉',
+  title: '第十四签 子牙弃官',
+  suit: ['主动降速', '抽离名利'],
+  avoid: ['执着表象'],
+  advice: '富贵荣华如过眼，回头方觉是真身；清风明月常相伴，不比浮名更可亲。退守亦吉。'
+},
+{
+  type: '末吉',
+  title: '第十五签 王昭君出塞',
+  suit: ['忍耐当前', '接受调动'],
+  avoid: ['情绪失控'],
+  advice: '琵琶一曲怨离情，远路迢迢未可行；忍得眼前多少苦，后来方见好前程。忍中求成。'
+},
+{
+  type: '大吉',
+  title: '第十六签 孔明借风',
+  suit: ['顺势启动', '关键执行'],
+  avoid: ['怀疑时机'],
+  advice: '万事俱备欠东风，一夜风来万事通；天意相扶人不费，功成原在不言中。时机已到。'
+},
+{
+  type: '中吉',
+  title: '第十七签 薛仁贵投军',
+  suit: ['外出发展', '环境切换'],
+  avoid: ['恋旧停滞'],
+  advice: '志在四方莫恋乡，前途虽远路还长；他年功就名成日，衣锦还乡亦有光。外出有利。'
+},
+{
+  type: '大吉',
+  title: '第十八签 刘备三顾',
+  suit: ['主动示诚', '争取关键人'],
+  avoid: ['摆架子'],
+  advice: '三番相请礼为先，一见方知是大贤；肯下身心求辅佐，江山事业自绵延。得人则成。'
+},
+{
+  type: '吉',
+  title: '第十九签 伍子胥过昭关',
+  suit: ['隐忍过关', '低调行事'],
+  avoid: ['正面冲突'],
+  advice: '前有阻关后有追，一时进退两相危；若能忍耐随时变，自有平安出险时。险中求稳。'
+},
+{
+  type: '中吉',
+  title: '第二十签 杨业归宋',
+  suit: ['坚持原则', '稳住阵脚'],
+  avoid: ['怀疑自身'],
+  advice: '忠心报国不须疑，暂困终须见转机；只守其诚行正道，名声自有后来知。忠正可保。'
+},
+{
+  type: '吉',
+  title: '第二十一签 孟姜女哭长城',
+  suit: ['坚持情义', '完成心愿'],
+  avoid: ['情绪过载'],
+  advice: '一片真心动天地，哭声直上白云间；纵然此事多悲苦，后来名节世人传。情深可感，但过程艰辛，宜稳心应对。'
+},
+{
+  type: '中吉',
+  title: '第二十二签 周文王拘羑里',
+  suit: ['蓄力等待', '守住底线'],
+  avoid: ['强行突破'],
+  advice: '困处之中志未休，忍时须忍莫强求；若能守得初心在，后来天地任遨游。当前受限，未来可展。'
+},
+{
+  type: '吉',
+  title: '第二十三签 韩文公祭鳄鱼',
+  suit: ['澄清立场', '以理服人'],
+  avoid: ['卷入口舌'],
+  advice: '口舌纷纷一时多，正邪未判且观磨；若能守正行其道，自有清风扫浊波。是非在前，守正为安。'
+},
+{
+  type: '中吉',
+  title: '第二十四签 王莽篡汉',
+  suit: ['遵守规则', '回归正道'],
+  avoid: ['越界操作'],
+  advice: '强求非分终成祸，妄动机关反自伤；劝君凡事依正道，免得回头恨路长。不可逾矩，慎防反噬。'
+},
+{
+  type: '大吉',
+  title: '第二十五签 唐僧取经',
+  suit: ['长期坚持', '完成闭环'],
+  avoid: ['半途而废'],
+  advice: '千山万水去求真，历尽艰辛志不分；今日虽行崎岖路，他年功满证前因。坚持正道，终得圆满。'
+},
+{
+  type: '吉',
+  title: '第二十六签 孙膑遇马陵',
+  suit: ['隐藏实力', '等待时点'],
+  avoid: ['提前暴露'],
+  advice: '一时受困未为低，暗处藏锋待转机；若问前程何日顺，风雷动处正当时。隐忍蓄势，静待反转。'
+},
+{
+  type: '中吉',
+  title: '第二十七签 赵子龙救阿斗',
+  suit: ['承担重任', '独立执行'],
+  avoid: ['逃避责任'],
+  advice: '独胆孤身入险途，忠心不改救真主；虽经百战多凶险，终得功名世所书。担当重任，可得回报。'
+},
+{
+  type: '末吉',
+  title: '第二十八签 项羽困垓下',
+  suit: ['重新评估', '及时止损'],
+  avoid: ['死撑不退'],
+  advice: '力拔山兮气未消，时乖命蹇奈何桥；若不早寻回转路，空留遗恨在今朝。局势不利，宜早调整。'
+},
+{
+  type: '吉',
+  title: '第二十九签 司马迁受刑',
+  suit: ['长期投入', '价值沉淀'],
+  avoid: ['情绪崩溃'],
+  advice: '忍辱含冤非所甘，一心只为后来谈；若能守得胸中志，千秋笔墨在人间。暂忍成大事。'
+},
+{
+  type: '中吉',
+  title: '第三十签 文天祥就义',
+  suit: ['坚守原则', '保全名节'],
+  avoid: ['动摇立场'],
+  advice: '浩气长存贯斗牛，一身生死不须忧；世间自有公评在，正道终能照九州。守义不亏，后有公论。'
+},
+{
+  type: '吉',
+  title: '第三十一签 班超投笔',
+  suit: ['路径切换', '主动突破'],
+  avoid: ['原地消耗'],
+  advice: '久居案牍志难伸，一念翻然别旧尘；若向远方求事业，功名自此不由人。改变路径，有新可能。'
+},
+{
+  type: '中吉',
+  title: '第三十二签 张骞出使',
+  suit: ['远程拓展', '开辟新域'],
+  avoid: ['畏难退缩'],
+  advice: '万里西行路不平，风沙历尽见真情；他年功就名成日，史册留名后世评。远行虽险，终有所成。'
+},
+{
+  type: '末吉',
+  title: '第三十三签 李陵降胡',
+  suit: ['及时修正', '止损调整'],
+  avoid: ['一错再错'],
+  advice: '进退失据心难安，一念差池万事难；若不早求回头岸，恐随波浪入深滩。判断失误，宜止损。'
+},
+{
+  type: '吉',
+  title: '第三十四签 陶渊明归隐',
+  suit: ['抽离纷扰', '回归自我'],
+  avoid: ['勉强迎合'],
+  advice: '不为五斗折其腰，归去田园乐自饶；世事纷纷皆过眼，清风明月伴今宵。退守可安。'
+},
+{
+  type: '中吉',
+  title: '第三十五签 蔺相如完璧',
+  suit: ['协商博弈', '以退为进'],
+  avoid: ['正面冲撞'],
+  advice: '智勇双全护宝归，一身进退见玄机；若能以和为上策，终免刀兵是与非。以柔制刚，化险为夷。'
+},
+{
+  type: '小凶',
+  title: '第三十六签 杨修失言',
+  suit: ['谨言慎行', '降低存在感'],
+  avoid: ['逞口舌之快'],
+  advice: '一言既出难回收，聪慧反成祸患由；劝君凡事多缄口，免惹无端是与仇。言多必失。'
+},
+{
+  type: '吉',
+  title: '第三十七签 苏武牧羊',
+  suit: ['长期坚守', '价值累积'],
+  avoid: ['急于脱身'],
+  advice: '冰雪寒天志不移，孤身久困亦何辞；他年节义昭天下，自有清名后世知。守志可成名。'
+},
+{
+  type: '中吉',
+  title: '第三十八签 张良进履',
+  suit: ['低位学习', '虚心求教'],
+  avoid: ['自视过高'],
+  advice: '忍得低头受一时，后来方识是真师；若能谦下求其道，富贵功名未可迟。谦逊得助。'
+},
+{
+  type: '末吉',
+  title: '第三十九签 宋江上梁山',
+  suit: ['重新选择', '评估代价'],
+  avoid: ['情绪决策'],
+  advice: '一时义气聚群雄，进退之间已不同；若问此行何所得，祸福参半在其中。选择复杂，后果不一。'
+},
+{
+  type: '中吉',
+  title: '第四十签 包公断案',
+  suit: ['公正处理', '稳定秩序'],
+  avoid: ['情绪偏私'],
+  advice: '铁面无私断是非，一心只向正中归；纵逢暗浪与明阻，清名自可镇群疑。公正行事，终得认可。'
+},
+{
+  type: '小凶',
+  title: '第四十一签 韩信被疑',
+  suit: ['降低锋芒', '自我保护'],
+  avoid: ['继续高调'],
+  advice: '功高震主是非生，进退维艰事不平；若不早思全身策，恐防暗处起刀兵。功名在身反生压力，宜低调自保。'
+},
+{
+  type: '末吉',
+  title: '第四十二签 唐天子得国公',
+  suit: ['等待反转', '顺势调整'],
+  avoid: ['过早判断'],
+  advice: '否极当逢泰，云开月更明；不言来相请，宣我上蓬瀛。时运回转，转机将现。'
+},
+{
+  type: '小凶',
+  title: '第四十三签 项燕兵败',
+  suit: ['止步修整', '保存实力'],
+  avoid: ['继续硬拼'],
+  advice: '兵败如山倒，孤身势已穷；若不早收步，空留悔恨中。局势已弱，宜止不宜进。'
+},
+{
+  type: '末吉',
+  title: '第四十四签 张巡守城',
+  suit: ['尽力而为', '守住底线'],
+  avoid: ['结果执念'],
+  advice: '孤城死守志难移，外援无期势已危；只问此心安不安，成败由天不由己。尽力而为，不必苛责结果。'
+},
+{
+  type: '凶',
+  title: '第四十五签 石崇斗富',
+  suit: ['收敛欲望', '降低比较'],
+  avoid: ['炫耀攀比'],
+  advice: '富贵争强一念差，祸从奢处起无涯；劝君早悟收心去，免见高楼化作沙。贪念过盛，必生祸端。'
+},
+{
+  type: '末凶',
+  title: '第四十六签 李斯腰斩',
+  suit: ['风险回避', '自保优先'],
+  avoid: ['继续攀高'],
+  advice: '权位登高反自危，一朝失势悔难追；世间最险非刀剑，人心翻覆不须疑。高处不胜寒，慎防反噬。'
+},
+{
+  type: '凶',
+  title: '第四十七签 吴王夫差',
+  suit: ['复盘反思', '修正路线'],
+  avoid: ['自负轻敌'],
+  advice: '一念骄心失旧谋，功成不守反成忧；若知回首寻前鉴，何至身亡国亦休。骄而不戒，终至败亡。'
+},
+{
+  type: '末凶',
+  title: '第四十八签 秦始皇焚书',
+  suit: ['减少控制', '留有余地'],
+  avoid: ['极端压制'],
+  advice: '强权欲断世人言，反使根基动且悬；今日看似威风盛，来日空余后世叹。压制过度，反失长久。'
+},
+{
+  type: '凶',
+  title: '第四十九签 王安石变法',
+  suit: ['调整方案', '争取共识'],
+  avoid: ['强推结构'],
+  advice: '志在更张未合时，人心未顺事多疑；强推新局难为继，进退之间最费思。理想受阻，时机不合。'
+},
+{
+  type: '末凶',
+  title: '第五十签 崇祯殉国',
+  suit: ['接受现实', '保存心力'],
+  avoid: ['自责过度'],
+  advice: '孤立无援势已倾，回天乏术恨难平；非关一念之差错，大势如此不由人。大局已定，非个人之过。'
+},
+{
+  type: '凶',
+  title: '第五十一签 李广难封',
+  suit: ['重新定位', '调整期待'],
+  avoid: ['执念回报'],
+  advice: '百战沙场志未休，功多名少亦堪忧；命途若问公平否，世事从来不尽酬。付出未得相应回报。'
+},
+{
+  type: '末凶',
+  title: '第五十二签 苏秦被杀',
+  suit: ['降低锋芒', '重整关系'],
+  avoid: ['过度张扬'],
+  advice: '纵横一世计谋深，终被人心暗里侵；世路最难防此事，成名之后是危林。锋芒过露，反招祸害。'
+},
+{
+  type: '凶',
+  title: '第五十三签 商鞅车裂',
+  suit: ['自保优先', '避免极端'],
+  avoid: ['硬碰旧势'],
+  advice: '立法严明树怨深，一朝失势命难存；是非功过千秋论，当下难逃血与尘。变革虽正，却难自保。'
+},
+{
+  type: '末凶',
+  title: '第五十四签 赵高乱秦',
+  suit: ['抽离环境', '保持清醒'],
+  avoid: ['卷入混局'],
+  advice: '指鹿为马乱纲常，黑白颠倒祸难防；若身误入其中局，抽身已是路途长。环境失序，难以自处。'
+},
+{
+  type: '凶',
+  title: '第五十五签 西楚自刎',
+  suit: ['接受终局', '心理止损'],
+  avoid: ['逆天硬撑'],
+  advice: '英雄末路叹无门，四面楚歌夜未分；不是当年无勇力，只因天命不相存。时运尽失，无力回天。'
+},
+{
+  type: '末凶',
+  title: '第五十六签 伯夷叔齐',
+  suit: ['守住信念', '看清代价'],
+  avoid: ['道德绑架自己'],
+  advice: '守义清高不食周，名留青史身却休；世人自有评说在，未必当时得自由。坚持代价极高。'
+},
+{
+  type: '凶',
+  title: '第五十七签 吴起被杀',
+  suit: ['锋芒回收', '人际降温'],
+  avoid: ['刚直到底'],
+  advice: '功成遭忌祸随身，人心难测最伤神；若问此道能久否，须知刚直不容尘。才高反招杀机。'
+},
+{
+  type: '末凶',
+  title: '第五十八签 秦桧害忠',
+  suit: ['保全自身', '静待环境变化'],
+  avoid: ['硬刚黑局'],
+  advice: '奸邪得势正道倾，一时黑暗蔽光明；非是天公无定论，只待风雷再一声。是非颠倒，暂难翻转。'
+},
+{
+  type: '凶',
+  title: '第五十九签 王敦谋反',
+  suit: ['回头修正', '降低野心'],
+  avoid: ['继续妄动'],
+  advice: '野心一起乱纲常，内外失和祸自彰；若不及早回头看，终落人亡事亦荒。妄动则败。'
+},
+{
+  type: '末凶',
+  title: '第六十签 汉献帝',
+  suit: ['认清位置', '减少消耗'],
+  avoid: ['强求掌控'],
+  advice: '有名无实坐空宫，号令难行事不通；世局推移非己力，兴亡只在笑谈中。身不由己，结局已定。'
+}
+        ];
+
+        const App = () => {
+            const [step, setStep] = useState('BOOT'); // BOOT, LOGIN, IDENTITY, LOADING, MUSIC, ANALYSING, FORTUNE
+            const [password, setPassword] = useState('');
+            const [recommender, setRecommender] = useState('');
+            const [selectedSong, setSelectedSong] = useState(null);
+            const [selectedFortune, setSelectedFortune] = useState(null);
+            
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [currentTime, setCurrentTime] = useState(0);
+            const [duration, setDuration] = useState(0);
+            
+            const audioRef = useRef(new Audio());
+            const progressBarRef = useRef(null);
+
+            useEffect(() => {
+                const savedToken = localStorage.getItem('momo_dap_token');
+                if (savedToken === 'momominigame1228') {
+                    setStep('IDENTITY');
+                } else {
+                    setStep('LOGIN');
+                }
+
+                const audio = audioRef.current;
+                audio.preload = "auto";
+                
+                const onTimeUpdate = () => setCurrentTime(audio.currentTime);
+                const onLoadedMetadata = () => setDuration(audio.duration);
+                const onEnded = () => setIsPlaying(false);
+
+                audio.addEventListener('timeupdate', onTimeUpdate);
+                audio.addEventListener('loadedmetadata', onLoadedMetadata);
+                audio.addEventListener('ended', onEnded);
+
+                return () => {
+                    audio.removeEventListener('timeupdate', onTimeUpdate);
+                    audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+                    audio.removeEventListener('ended', onEnded);
+                };
+            }, []);
+
+            const togglePlay = () => {
+                const audio = audioRef.current;
+                if (!audio.src) return;
+                if (isPlaying) {
+                    audio.pause();
+                } else {
+                    audio.play().catch(e => console.log("Play error:", e));
+                }
+                setIsPlaying(!isPlaying);
+            };
+
+            const handleProgressBarInteraction = (e) => {
+                if (!duration) return;
+                const rect = progressBarRef.current.getBoundingClientRect();
+                const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+                const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+                const seekTime = pos * duration;
+                audioRef.current.currentTime = seekTime;
+                setCurrentTime(seekTime);
+            };
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (password === 'momominigame1228') {
+                    localStorage.setItem('momo_dap_token', 'momominigame1228');
+                    setStep('IDENTITY');
+                }
+            };
+
+            const handleIdentity = (e) => {
+                e.preventDefault();
+                if (recommender.trim()) {
+                    setStep('LOADING');
+                    setTimeout(() => {
+                        const randomTrack = REAL_SONG_LIBRARY[Math.floor(Math.random() * REAL_SONG_LIBRARY.length)];
+                        const randomReason = POETIC_REASONS[Math.floor(Math.random() * POETIC_REASONS.length)];
+
+                        setSelectedSong({
+                            ...randomTrack,
+                            reason: randomReason
+                        });
+                        audioRef.current.src = randomTrack.url;
+                        audioRef.current.play().then(() => setIsPlaying(true)).catch(e => console.log("Auto-play failed:", e));
+                        setStep('MUSIC');
+                    }, 2000);
+                }
+            };
+
+            const startAnalysis = () => {
+                setStep('ANALYSING');
+                setTimeout(() => {
+                    const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+                    setSelectedFortune(fortune);
+                    setStep('FORTUNE');
+                }, 3000);
+            };
+
+            useEffect(() => {
+                let lastUpdate = 0;
+                let lastX, lastY, lastZ;
+
+                const handleMotion = (event) => {
+                    if (step !== 'MUSIC') return;
+                    const acceleration = event.accelerationIncludingGravity;
+                    if (!acceleration) return;
+
+                    const curTime = new Date().getTime();
+                    if ((curTime - lastUpdate) > 100) {
+                        const diffTime = curTime - lastUpdate;
+                        lastUpdate = curTime;
+                        const x = acceleration.x;
+                        const y = acceleration.y;
+                        const z = acceleration.z;
+                        const speed = Math.abs(x + y + z - lastX - lastY - lastZ) / diffTime * 10000;
+
+                        if (speed > 800) {
+                            startAnalysis();
+                        }
+                        lastX = x; lastY = y; lastZ = z;
+                    }
+                };
+
+                window.addEventListener('devicemotion', handleMotion);
+                return () => window.removeEventListener('devicemotion', handleMotion);
+            }, [step]);
+
+            const formatTime = (time) => {
+                if (isNaN(time)) return "00:00";
+                const mins = Math.floor(time / 60);
+                const secs = Math.floor(time % 60);
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            };
+
+            return (
+                <div className="dap-chassis">
+                    <div className="dap-screen-container">
+                        <div className="flex justify-between items-center px-6 py-3 text-[7px] text-zinc-700 tracking-[0.2em] font-bold">
+                            <span>@MOMO'S MP3RADIO</span>
+                            <span>{new Date().getHours()}:{new Date().getMinutes().toString().padStart(2,'0')}</span>
+                        </div>
+
+                        <div className="flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto">
+                            {step === 'LOGIN' && (
+                                <form onSubmit={handleLogin} className="w-full space-y-8 animate-[fadeIn_0.5s]">
+                                    <div className="space-y-1 text-center">
+                                        <h2 className="text-zinc-400 text-[10px] tracking-widest uppercase">请先输入开机口令</h2>
+                                        <input 
+                                            type="password" value={password} onChange={e => setPassword(e.target.value)}
+                                            placeholder="PASSWORD" 
+                                            className="bg-transparent border-b border-zinc-900 w-full text-center py-2 text-white outline-none focus:border-sky-900 text-lg"
+                                        />
+                                    </div>
+                                    <button className="w-full text-[9px] text-sky-700 border border-sky-900/30 px-8 py-2 rounded uppercase tracking-widest font-bold">解锁设备</button>
+                                </form>
+                            )}
+
+                            {step === 'IDENTITY' && (
+                                <form onSubmit={handleIdentity} className="w-full space-y-8 animate-[fadeIn_0.5s]">
+                                    <div className="space-y-3 text-center">
+                                        <h2 className="text-zinc-300 text-[11px] font-light tracking-[0.2em] font-serif-cn">你想听见谁为你准备的推送？</h2>
+                                        <input 
+                                            type="text" value={recommender} onChange={e => setRecommender(e.target.value)}
+                                            placeholder="输入TA的名字" 
+                                            className="bg-transparent border-b border-zinc-900 w-full text-center py-2 text-white outline-none focus:border-sky-900 text-lg"
+                                        />
+                                    </div>
+                                    <button className="w-full text-[9px] text-sky-700 border border-sky-900/30 px-8 py-2 rounded uppercase tracking-widest font-bold">建立初始链接</button>
+                                </form>
+                            )}
+
+                            {step === 'LOADING' && (
+                                <div className="w-full h-full flex flex-col items-center justify-center space-y-6 relative overflow-hidden">
+                                    <div className="w-32 h-40 border border-zinc-900 relative flex items-center justify-center">
+                                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-sky-500/10 to-transparent animate-[sync-line_2s_infinite]"></div>
+                                        <div className="text-[8px] text-zinc-700 font-mono space-y-1">
+                                        <div>读取_READ: OK</div>
+<div>LATENCY延迟：1.2ms</div>
+<div>信号来源：M_LINK</div>
+<div className="text-sky-900">SYNCING同步中...</div>
+                                        </div>
+                                    </div>
+                                    <p className="text-[8px] tracking-[0.6em] text-zinc-500 uppercase">正在同步数据流</p>
+                                </div>
+                            )}
+
+                            {step === 'MUSIC' && selectedSong && (
+                                <div className="w-full flex flex-col items-center animate-[fadeIn_0.5s]">
+                                    <div className="w-40 h-40 bg-zinc-900 rounded-[2.5rem] shadow-2xl border border-zinc-800 mb-8 relative overflow-hidden flex items-center justify-center">
+                                        <div className={`absolute bottom-4 left-0 right-0 flex justify-center gap-1 h-6 ${isPlaying ? '' : 'opacity-30'}`}>
+                                            {[2,5,3,7,4,6].map((h, i) => (
+                                                <div key={i} className="w-1 bg-sky-900/50" style={{height: h*10+'%', animation: isPlaying ? `visualize 1.2s infinite ease-in-out` : 'none', animationDelay: i*0.15+'s'}}></div>
+                                            ))}
+                                        </div>
+                                        <svg width="40" height="40" viewBox="0 0 24 24" fill="#0ea5e9" className={`opacity-20 ${isPlaying ? 'animate-pulse' : ''}`}><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                                    </div>
+                                    
+                                    <h3 className="text-zinc-100 font-bold mb-1 text-sm text-center">{selectedSong.name}</h3>
+                                    <p className="text-sky-800 text-[9px] font-bold mb-6 tracking-widest text-center uppercase">{selectedSong.artist}</p>
+                                    
+                                    <div className="progress-bar-wrap mb-1" ref={progressBarRef} onPointerDown={handleProgressBarInteraction}>
+                                        <div className="progress-bg">
+                                            <div className="progress-fill" style={{width: `${(currentTime / duration) * 100 || 0}%`}}></div>
+                                            <div className="progress-knob" style={{left: `${(currentTime / duration) * 100 || 0}%`}}></div>
+                                        </div>
+                                    </div>
+                                    <div className="w-full flex justify-between text-[6px] text-zinc-800 mb-6 font-mono">
+                                        <span>{formatTime(currentTime)}</span>
+                                        <span>{formatTime(duration)}</span>
+                                    </div>
+                                    
+                                    <div className="bg-zinc-950/80 p-5 rounded-xl border border-zinc-900 w-full text-left space-y-3">
+                                        <p className="text-[9px] text-zinc-600 font-bold tracking-widest border-b border-zinc-900 pb-2 uppercase italic">
+                                            {recommender} 为你推送曲目时的心情大约是：
+                                        </p>
+                                        <p className="text-[10px] text-zinc-400 italic font-serif-cn leading-relaxed">
+                                            "{selectedSong.reason}"
+                                        </p>
+                                    </div>
+                                    
+                                    <button onClick={startAnalysis} className="mt-8 text-[7px] text-sky-900 tracking-[0.4em] uppercase font-bold hover:text-sky-500 transition-colors animate-pulse">
+                                        点击并摇晃设备进行求签
+                                    </button>
+                                </div>
+                            )}
+
+                            {step === 'ANALYSING' && (
+                                <div className="flex flex-col items-center justify-center space-y-8 animate-[fadeIn_0.5s]">
+                                    <div className="relative w-24 h-24 flex items-center justify-center">
+                                        <div className="absolute inset-0 border border-sky-900/20 rounded-full"></div>
+                                        <div className="absolute inset-0 border-t border-sky-500 rounded-full animate-[orbit_1s_linear_infinite]"></div>
+                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" strokeWidth="1"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                                    </div>
+                                    <div className="text-center space-y-2">
+                                        <p className="text-[9px] tracking-[0.8em] text-sky-800 uppercase animate-pulse">有谁听见你这边的震动</p>
+                                        <p className="text-[7px] text-zinc-700 font-mono">正在校准感应模块［0.982g］</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {step === 'FORTUNE' && selectedFortune && (
+                                <div className="w-full space-y-8 animate-[fadeIn_0.5s] text-center">
+                                    <h2 className="text-[7px] text-zinc-800 tracking-[0.8em] font-bold border-b border-zinc-900 pb-2 uppercase">Ritual Result</h2>
+                                    <div>
+                                        <h3 className="text-6xl font-serif-cn text-zinc-200">{selectedFortune.type}</h3>
+                                        <p className="text-sky-800 text-[10px] font-bold tracking-widest mt-2">{selectedFortune.title}</p>
+                                    </div>
+                                    <div className="bg-zinc-950/60 p-5 rounded-3xl border border-zinc-900 text-left space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <p className="text-[6px] text-zinc-700 font-bold uppercase tracking-widest">气机相合</p>
+                                                <p className="text-[9px] text-zinc-400 font-medium">{selectedFortune.suit.join('/')}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-[6px] text-zinc-700 font-bold uppercase tracking-widest">外在干扰</p>
+                                                <p className="text-[9px] text-zinc-600 font-medium">{selectedFortune.avoid.join('/')}</p>
+                                            </div>
+                                        </div>
+                                        <p className="text-[10px] text-zinc-500 italic border-t border-zinc-900 pt-3 leading-relaxed font-serif-cn">{selectedFortune.advice}</p>
+                                    </div>
+                                    <button onClick={() => { audioRef.current.pause(); setStep('IDENTITY'); }} className="text-[8px] text-zinc-800 font-bold tracking-widest uppercase mt-4 hover:text-zinc-500 transition-colors">结束当前连接</button>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="h-8 bg-black/40 border-t border-zinc-900 overflow-hidden flex items-center">
+                            <div className="animate-marquee whitespace-nowrap text-[6px] text-zinc-800 tracking-[0.5em] font-bold">
+                                OBSIDIAN DAP同步模块&bull; 序号521-X&bull; 深层感知运行中&bull; 回应通道开启&bull; 你已被感知&bull; 你的信号被长期保存&bull; 连接未断&bull; 感应已生效&bull;
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="control-panel">
+                        <div className="scroll-wheel" onClick={togglePlay}>
+                            <div className="inner-button">
+                                {isPlaying ? (
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="#0ea5e9"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                                ) : (
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="#0ea5e9"><path d="M8 5v14l11-7z"/></svg>
+                                )}
+                            </div>
+                        </div>
+                        <div className="text-[7px] text-zinc-800 font-bold uppercase tracking-[0.4em]">暂停播放键在这里</div>
+                    </div>
+                </div>
+            );
+        };
+
+        const container = document.getElementById('app-root');
+        const root = ReactDOM.createRoot(container);
+        root.render(<App />);
+    </script>
+</body>
+</html>
